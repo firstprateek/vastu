@@ -6,3 +6,6 @@ packages:
 # this one: a native lexer the manifest analyzer pulls in, which falls back to JavaScript.
 allowBuilds:
   rs-module-lexer: false
+
+overrides:
+  '@bundled-es-modules/glob>glob': ^15.0.0
