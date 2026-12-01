@@ -59,8 +59,11 @@ ${components.map((c) => `- [${c.tagName}](${SITE}/components/${slug(c.tagName)}/
 `;
 }
 
+/** A markdown table cell: backslashes escaped first so a trailing `\\` cannot un-escape the pipe. */
+export const cell = (x: string | undefined) => (x ?? '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+
 const table = (head: string[], rows: string[][]) =>
-  rows.length ? `| ${head.join(' | ')} |\n| ${head.map(() => '---').join(' | ')} |\n${rows.map((r) => `| ${r.map((x) => (x ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ')).join(' | ')} |`).join('\n')}\n` : '';
+  rows.length ? `| ${head.join(' | ')} |\n| ${head.map(() => '---').join(' | ')} |\n${rows.map((r) => `| ${r.map(cell).join(' | ')} |`).join('\n')}\n` : '';
 
 export function llmsFull(): string {
   const sections = components.map((c) => {
