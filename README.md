@@ -16,7 +16,7 @@
 
 ![Vastu components in Vastu and Lekha brands across light, dark and high-contrast modes](docs/images/brands-and-modes.png)
 
-An agent asked to build UI with Vastu can look up components and tokens via `@firstprateek/vastu-mcp` (or `llms-full.txt`) and validate its own HTML with `@firstprateek/vastu-lint` before finishing. In a 12-page headless Claude Code eval (`claude-opus-5-5`, effort `high`; [full report](tests/eval/FINDINGS.md)), Run 1 exposed **3 real defects** that **1,863 automated checks** had missed (`llms-full.txt` omitted design tokens, `va-checkbox` leaked its `description` slot into its accessible name, and disabled `va-text-field` faded help text to `2.2:1` contrast):
+An agent asked to build UI with Vastu can look up components and tokens via `@firstprateek/vastu-mcp` (or `llms-full.txt`) and validate its own HTML with `@firstprateek/vastu-lint` before finishing. In a 12-page headless Claude Code eval (`claude-opus-5-5`, effort `high`; [full report](tests/eval/FINDINGS.md)), Run 1 exposed **3 real defects** that the 1,000+ component tests of the time had missed (`llms-full.txt` omitted design tokens, `va-checkbox` leaked its `description` slot into its accessible name, and disabled `va-text-field` faded help text to `2.2:1` contrast).
 
 | Eval run | Setup | Pass rate | Fails on | Avg turns | Avg API-equiv cost |
 | --- | --- | --- | --- | --- | --- |
@@ -28,6 +28,8 @@ An agent asked to build UI with Vastu can look up components and tokens via `@fi
 | Manifest-generated docs (`Tabs`) | Page built by Claude Code (`mcp` Run 2) |
 | --- | --- |
 | ![Vastu docs page](docs/images/docs-component.png) | ![Eval settings page](docs/images/eval-page.png) |
+
+What the eval says, in short: **with complete docs, Opus 5.5 didn't need the MCP server** for these tasks (run 2: both setups 12 / 12, and the docs setup used a third of the turns at half the cost). Run 1's gap measured missing docs, not the value of tools. The tools earn their place by covering what docs leave out: `get_tokens` made the `mcp` agent immune to the token gap, and it ran `validate_markup` on every page before finishing. The page on the right is [the `settings-tabs` page](tests/eval/results/2026-11-15-run2/site/runs/settings-tabs/mcp/1/index.html) the `mcp` agent wrote, unedited.
 
 ---
 
@@ -61,12 +63,15 @@ import '@firstprateek/vastu/all';              // or '@firstprateek/vastu/button
 ```
 
 ```html
-<va-text-field label="Workspace name" required></va-text-field>
-<va-button commandfor="confirm-dialog" command="show-modal">Save</va-button>
-<va-dialog id="confirm-dialog" heading="Save changes">
-  <p>Apply updated settings to this workspace?</p>
+<va-button commandfor="confirm" command="--show">Delete project</va-button>
+<va-dialog id="confirm" heading="Delete this project?">
+  <p>This can't be undone.</p>
+  <va-button slot="footer" variant="secondary" commandfor="confirm" command="--close">Cancel</va-button>
+  <va-button slot="footer" variant="danger">Delete</va-button>
 </va-dialog>
 ```
+
+No script needed: `commandfor`/`command` work like the native Invoker Commands API, so the page passes a strict CSP. Set `data-va-mode="light|dark|high-contrast"` and `data-va-brand="lekha"` on any ancestor to switch theme.
 
 **For AI agents & CI:**
 
@@ -102,8 +107,10 @@ Every change runs **1,863 automated checks** (`123` Vitest unit tests + `476 × 
 | Size budgets (`pnpm size`) | `1.29` to `2.39 kB` per component on top of Lit (budget `3 kB`); all 11 on top of Lit `12.01 kB` (budget `14 kB`); all 11 with Lit `17.75 kB` (budget `20 kB`), min+brotli |
 | ESLint security rules | Bans `innerHTML`, `unsafeHTML`, `unsafeStatic`, and `eval` in components |
 
-- **Eval method & limits:** 1 run per task and setup on Claude Opus 5.5 (`effort: high`), and all 12 single-page tasks hit ceiling in Run 2. Multi-step flows, smaller models (Sonnet/Haiku), and 3+ repeats per setup are planned next ([`tests/eval/FINDINGS.md`](tests/eval/FINDINGS.md)).
-- **Design decisions ([`docs/design.md`](docs/design.md)):** Native HTML attribute/event parity with `ElementInternals` instead of framework wrappers; `command`/`commandfor` invokers so pages stay strict-CSP clean; dev-only warnings compiled out of `dist/prod` via conditional `exports`; 3-tier DTCG tokens (`reference` → `system` → `component`).
+- **Eval method:** Claude Code runs headless (`claude -p`) in an empty folder with only Read, Write and Edit (plus the MCP server in the `mcp` setup) and no access to the machine's own Claude Code setup. Each page is scored in Chromium under the same strict CSP: no console or CSP errors, `vastu-lint` clean, axe clean, no hard-coded colours or made-up tokens, and the task's own Playwright checks on roles, names and behaviour. Every run 1 failure was read by hand ([method](tests/eval/README.md)).
+- **Eval limits:** one run per task and setup, one model (Opus 5.5), and all 12 single-page tasks are at the ceiling in run 2, so small differences are noise. Next: multi-step flows, Sonnet and Haiku, and 3+ repeats per setup ([`FINDINGS.md`](tests/eval/FINDINGS.md)).
+- **Design decisions ([`docs/design.md`](docs/design.md)):** native names and events copied from HTML, with form controls on `ElementInternals`, so knowing one component predicts the next; `command`/`commandfor` invokers so examples need no script under a strict CSP; a small `cssom()` directive instead of Lit's `styleMap`, which writes a `style` attribute the CSP blocks; components never fetch (the poll fires `va-select` and the app sends the vote), which keeps auth and `connect-src` in the app; dev-only warnings with the exact fix, dropped from the production build through conditional `exports`; three token tiers (reference → system → component), so a new brand never touches component code.
+- **Trade-offs:** the manifest is the single source, so the JSDoc carries required tags and the build fails without them; CI fails if the committed manifest differs from a fresh build. Visual baselines come only from CI's Linux Playwright image, so local screenshots can't update them.
 
 ## Repository & Development
 
