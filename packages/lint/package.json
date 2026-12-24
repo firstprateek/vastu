@@ -30,7 +30,7 @@
   "license": "ISC",
   "dependencies": {
     "css-select": "^7.0.0",
-    "domutils": "^4.0.2",
+    "domutils": "^4.1.0",
     "htmlparser2": "^12.0.0"
   },
   "devDependencies": {
